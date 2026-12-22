@@ -67,11 +67,16 @@ jobs:
               page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error(mode,e.stack||e.message)});
               page.on('console',m=>{if(m.type()==='error')console.error(mode,m.text())});
               page.on('requestfailed',r=>console.error(mode,r.url(),r.failure()));
+              await page.route('https://tiles.openfreemap.org/styles/liberty',route=>route.fulfill({json:{version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':'#f4f6fa'}}]}}));
+              await page.route('https://router.project-osrm.org/route/v1/driving/**',route=>{
+                const coordinates=new URL(route.request().url()).pathname.split('/').at(-1).split(';').map(p=>p.split(',').map(Number));
+                return route.fulfill({json:{code:'Ok',routes:[{geometry:{type:'LineString',coordinates},distance:1000,duration:120}]}});
+              });
               await page.goto('http://localhost:8765/labs/delivery-map/oss.html?mode='+mode);
               try {await page.waitForFunction(()=>document.querySelector('#status')?.textContent==='Street route ready',{},{timeout:60000});} catch(e){console.error(mode,'status:',await page.locator('#status').textContent(),'errors:',errors);throw e;}
               if(errors.length)throw Error(errors.join('; '));
               if(!(await page.locator('canvas').count()))throw Error('No map canvas: '+mode);
-              console.log('PASS',mode);
+              console.log('PASS deterministic renderer fixture',mode);
               await page.close();
             }
           } finally {await browser.close()}
