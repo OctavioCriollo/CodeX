@@ -42,8 +42,7 @@ jobs:
           test -s vendor/maplibre-gl.mjs
           test -s vendor/maplibre-gl-worker.mjs
           test -s vendor/deck.gl.js
-          sed -i 's|<script src="https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.js"></script>||g; s|<script>$|<script type="module">\nimport * as maplibregl from "./vendor/maplibre-gl.mjs"; window.maplibregl=maplibregl; import * as mapDeck from "./vendor/maplibre-overlay.mjs";|g; s|https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css|./vendor/maplibre-gl.css|g; s|https://unpkg.com/deck.gl@9.4.0/dist.min.js|./vendor/deck.gl.js|g' oss.html compare.html
-          sed -i 's/new deck.MapboxOverlay(/new mapDeck.MapLibreOverlay(/g; s/new deck.PathLayer(/new mapDeck.PathLayer(/g; s/new deck.ScatterplotLayer(/new mapDeck.ScatterplotLayer(/g; s/new deck.TextLayer(/new mapDeck.TextLayer(/g' oss.html
+          node --check oss-app.mjs
       - name: Browser smoke test before publication
         run: |
           npm install --no-save --no-package-lock playwright
@@ -56,9 +55,11 @@ jobs:
             for(const mode of ['nativeoss','libre','interleaved']){
               const page=await browser.newPage({viewport:{width:390,height:844}});
               const errors=[];
-              page.on('pageerror',e=>errors.push(e.stack||e.message));
+              page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error(mode,e.stack||e.message)});
+              page.on('console',m=>{if(m.type()==='error')console.error(mode,m.text())});
+              page.on('requestfailed',r=>console.error(mode,r.url(),r.failure()));
               await page.goto('http://localhost:8765/labs/delivery-map/oss.html?mode='+mode);
-              await page.waitForFunction(()=>document.querySelector('#status')?.textContent==='Street route ready',{},{timeout:60000});
+              try {await page.waitForFunction(()=>document.querySelector('#status')?.textContent==='Street route ready',{},{timeout:60000});} catch(e){console.error(mode,'status:',await page.locator('#status').textContent(),'errors:',errors);throw e;}
               if(errors.length)throw Error(errors.join('; '));
               if(!(await page.locator('canvas').count()))throw Error('No map canvas: '+mode);
               console.log('PASS',mode);
