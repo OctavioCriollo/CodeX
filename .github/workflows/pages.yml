@@ -23,6 +23,20 @@ jobs:
           mkdir -p _site/labs
           cp -R labs/delivery-map _site/labs/
           printf '<meta http-equiv="refresh" content="0;url=labs/delivery-map/">' > _site/index.html
+      - name: Resolve and verify map assets
+        run: |
+          mkdir -p _site/labs/delivery-map/vendor
+          cd _site/labs/delivery-map
+          npm view maplibre-gl@6.23.1 version
+          npm view deck.gl@9.4.0 version
+          npm pack maplibre-gl@6.23.1 --pack-destination /tmp
+          npm pack deck.gl@9.4.0 --pack-destination /tmp
+          tar -xOf /tmp/maplibre-gl-6.23.1.tgz package/dist/maplibre-gl.js > vendor/maplibre-gl.js
+          tar -xOf /tmp/maplibre-gl-6.23.1.tgz package/dist/maplibre-gl.css > vendor/maplibre-gl.css
+          tar -xOf /tmp/deck.gl-9.4.0.tgz package/dist.min.js > vendor/deck.gl.js
+          test -s vendor/maplibre-gl.js
+          test -s vendor/deck.gl.js
+          sed -i 's|https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.js|./vendor/maplibre-gl.js|g; s|https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css|./vendor/maplibre-gl.css|g; s|https://unpkg.com/deck.gl@9.4.0/dist.min.js|./vendor/deck.gl.js|g' oss.html compare.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
