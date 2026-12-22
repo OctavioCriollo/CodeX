@@ -43,6 +43,7 @@ jobs:
           test -s vendor/maplibre-gl-worker.mjs
           test -s vendor/deck.gl.js
           node --check oss-app.mjs
+          node --check map-adapters.mjs
       - name: Browser smoke test before publication
         run: |
           npm install --no-save --no-package-lock playwright
