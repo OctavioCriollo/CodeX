@@ -38,6 +38,28 @@ jobs:
           test -s vendor/maplibre-gl-worker.mjs
           test -s vendor/deck.gl.js
           sed -i 's|<script src="https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.js"></script>||g; s|<script>$|<script type="module">\nimport * as maplibregl from "./vendor/maplibre-gl.mjs"; window.maplibregl=maplibregl;|g; s|https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css|./vendor/maplibre-gl.css|g; s|https://unpkg.com/deck.gl@9.4.0/dist.min.js|./vendor/deck.gl.js|g' oss.html compare.html
+      - name: Browser smoke test before publication
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 --directory _site > /tmp/pages-server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            for(const mode of ['nativeoss','libre','interleaved']){
+              const page=await browser.newPage({viewport:{width:390,height:844}});
+              const errors=[];
+              page.on('pageerror',e=>errors.push(e.message));
+              await page.goto('http://localhost:8765/labs/delivery-map/oss.html?mode='+mode);
+              await page.waitForFunction(()=>document.querySelector('#status')?.textContent==='Street route ready',{},{timeout:60000});
+              if(errors.length)throw Error(errors.join('; '));
+              if(!(await page.locator('canvas').count()))throw Error('No map canvas: '+mode);
+              console.log('PASS',mode);
+              await page.close();
+            }
+          } finally {await browser.close()}
+          JS
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
