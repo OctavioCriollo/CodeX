@@ -28,16 +28,22 @@ jobs:
           mkdir -p _site/labs/delivery-map/vendor
           cd _site/labs/delivery-map
           npm view maplibre-gl@6.23.1 version
-          npm view deck.gl@9.4.0 version
+          npm view deck.gl@9.4.2 version
+          npm view @deck.gl/maplibre@9.4.2 version
           npm pack maplibre-gl@6.23.1 --pack-destination /tmp
-          npm pack deck.gl@9.4.0 --pack-destination /tmp
+          npm pack deck.gl@9.4.2 --pack-destination /tmp
           tar -xzf /tmp/maplibre-gl-6.23.1.tgz --strip-components=2 -C vendor package/dist/maplibre-gl.mjs package/dist/maplibre-gl-worker.mjs package/dist/maplibre-gl-shared.mjs
           tar -xOf /tmp/maplibre-gl-6.23.1.tgz package/dist/maplibre-gl.css > vendor/maplibre-gl.css
-          tar -xOf /tmp/deck.gl-9.4.0.tgz package/dist.min.js > vendor/deck.gl.js
+          tar -xOf /tmp/deck.gl-9.4.2.tgz package/dist.min.js > vendor/deck.gl.js
+          npm install --prefix /tmp/dnp-map-build --save-exact @deck.gl/maplibre@9.4.2 @deck.gl/core@9.4.2 @deck.gl/layers@9.4.2 maplibre-gl@6.23.1 esbuild
+          printf '%s\n' "export {MapLibreOverlay} from '@deck.gl/maplibre'; export {PathLayer,ScatterplotLayer,TextLayer} from '@deck.gl/layers';" > /tmp/dnp-map-build/entry.mjs
+          /tmp/dnp-map-build/node_modules/.bin/esbuild /tmp/dnp-map-build/entry.mjs --bundle --format=esm --minify --outfile=vendor/maplibre-overlay.mjs
+          test -s vendor/maplibre-overlay.mjs
           test -s vendor/maplibre-gl.mjs
           test -s vendor/maplibre-gl-worker.mjs
           test -s vendor/deck.gl.js
-          sed -i 's|<script src="https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.js"></script>||g; s|<script>$|<script type="module">\nimport * as maplibregl from "./vendor/maplibre-gl.mjs"; window.maplibregl=maplibregl;|g; s|https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css|./vendor/maplibre-gl.css|g; s|https://unpkg.com/deck.gl@9.4.0/dist.min.js|./vendor/deck.gl.js|g' oss.html compare.html
+          sed -i 's|<script src="https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.js"></script>||g; s|<script>$|<script type="module">\nimport * as maplibregl from "./vendor/maplibre-gl.mjs"; window.maplibregl=maplibregl; import * as mapDeck from "./vendor/maplibre-overlay.mjs";|g; s|https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css|./vendor/maplibre-gl.css|g; s|https://unpkg.com/deck.gl@9.4.0/dist.min.js|./vendor/deck.gl.js|g' oss.html compare.html
+          sed -i 's/new deck.MapboxOverlay(/new mapDeck.MapLibreOverlay(/g; s/new deck.PathLayer(/new mapDeck.PathLayer(/g; s/new deck.ScatterplotLayer(/new mapDeck.ScatterplotLayer(/g; s/new deck.TextLayer(/new mapDeck.TextLayer(/g' oss.html
       - name: Browser smoke test before publication
         run: |
           npm install --no-save --no-package-lock playwright
@@ -50,7 +56,7 @@ jobs:
             for(const mode of ['nativeoss','libre','interleaved']){
               const page=await browser.newPage({viewport:{width:390,height:844}});
               const errors=[];
-              page.on('pageerror',e=>errors.push(e.message));
+              page.on('pageerror',e=>errors.push(e.stack||e.message));
               await page.goto('http://localhost:8765/labs/delivery-map/oss.html?mode='+mode);
               await page.waitForFunction(()=>document.querySelector('#status')?.textContent==='Street route ready',{},{timeout:60000});
               if(errors.length)throw Error(errors.join('; '));
