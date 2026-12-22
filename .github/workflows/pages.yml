@@ -31,12 +31,13 @@ jobs:
           npm view deck.gl@9.4.0 version
           npm pack maplibre-gl@6.23.1 --pack-destination /tmp
           npm pack deck.gl@9.4.0 --pack-destination /tmp
-          tar -xOf /tmp/maplibre-gl-6.23.1.tgz package/dist/maplibre-gl.js > vendor/maplibre-gl.js
+          tar -xzf /tmp/maplibre-gl-6.23.1.tgz --strip-components=2 -C vendor package/dist/maplibre-gl.mjs package/dist/maplibre-gl-worker.mjs package/dist/maplibre-gl-shared.mjs
           tar -xOf /tmp/maplibre-gl-6.23.1.tgz package/dist/maplibre-gl.css > vendor/maplibre-gl.css
           tar -xOf /tmp/deck.gl-9.4.0.tgz package/dist.min.js > vendor/deck.gl.js
-          test -s vendor/maplibre-gl.js
+          test -s vendor/maplibre-gl.mjs
+          test -s vendor/maplibre-gl-worker.mjs
           test -s vendor/deck.gl.js
-          sed -i 's|https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.js|./vendor/maplibre-gl.js|g; s|https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css|./vendor/maplibre-gl.css|g; s|https://unpkg.com/deck.gl@9.4.0/dist.min.js|./vendor/deck.gl.js|g' oss.html compare.html
+          sed -i 's|<script src="https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.js"></script>||g; s|<script>$|<script type="module">\nimport * as maplibregl from "./vendor/maplibre-gl.mjs"; window.maplibregl=maplibregl;|g; s|https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css|./vendor/maplibre-gl.css|g; s|https://unpkg.com/deck.gl@9.4.0/dist.min.js|./vendor/deck.gl.js|g' oss.html compare.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
